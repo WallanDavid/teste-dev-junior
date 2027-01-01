@@ -64,7 +64,9 @@ internal sealed class RelatorioQueries(PedidosDbContext db) : IRelatorioQueries
     public async Task<IReadOnlyList<TopClienteDto>> TopClientesAsync(
         DateTime inicioUtc, DateTime fimExclusivoUtc, int limite, CancellationToken ct)
     {
-        FormattableString sql = db.Database.IsNpgsql() ? $"""
+        FormattableString sql;
+        if (db.Database.IsNpgsql())
+            sql = $"""
             WITH TotaisPorCliente AS (
                 SELECT p."ClienteId",
                        COUNT(DISTINCT p."Id")::int             AS "QuantidadePedidos",
@@ -82,7 +84,9 @@ internal sealed class RelatorioQueries(PedidosDbContext db) : IRelatorioQueries
             JOIN "Clientes" c ON c."Id" = t."ClienteId"
             ORDER BY t."ValorTotal" DESC, c."Id"
             LIMIT {limite}
-            """ : $"""
+            """;
+        else
+            sql = $"""
             WITH TotaisPorCliente AS (
                 SELECT p.ClienteId,
                        COUNT(DISTINCT p.Id)                AS QuantidadePedidos,
