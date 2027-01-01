@@ -33,6 +33,11 @@ jobs:
       - name: Testes de integração (SQL Server via Testcontainers)
         run: dotnet test tests/Pedidos.IntegrationTests --no-build -c Release --logger "trx;LogFileName=integration.trx"
 
+      - name: Os mesmos testes de integração em PostgreSQL
+        run: dotnet test tests/Pedidos.IntegrationTests --no-build -c Release --logger "trx;LogFileName=integration-postgres.trx"
+        env:
+          TEST_DB: Postgres
+
       - name: Publicar resultados dos testes
         if: always()
         uses: actions/upload-artifact@v4
