@@ -11,7 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Pedidos")
     ?? throw new InvalidOperationException("ConnectionStrings:Pedidos não configurada.");
 
-builder.Services.AddInfrastructure(connectionString);
+builder.Services.AddInfrastructure(connectionString, builder.Configuration["Database:Provider"] ?? "SqlServer");
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<PedidoService>();
 builder.Services.AddScoped<RelatorioService>();
@@ -26,7 +26,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<BadRequestExceptionHandler>();
 
-builder.Services.AddHealthChecks().AddDbContextCheck<PedidosDbContext>("sqlserver");
+builder.Services.AddHealthChecks().AddDbContextCheck<PedidosDbContext>("database");
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>

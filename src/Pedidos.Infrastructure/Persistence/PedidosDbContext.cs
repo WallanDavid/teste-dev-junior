@@ -4,7 +4,7 @@ using Pedidos.Domain.Entities;
 namespace Pedidos.Infrastructure.Persistence;
 
 /// <summary>
-/// Mapeia as tabelas criadas por <c>database/02-create-tables.sql</c>. O schema NÃO é gerado pelo EF.
+/// Mapeia as tabelas criadas por <c>database/02-create-tables.sql</c> ou <c>database/postgres/schema.sql</c>. O schema NÃO é gerado pelo EF.
 /// </summary>
 public sealed class PedidosDbContext(DbContextOptions<PedidosDbContext> options) : DbContext(options)
 {
@@ -13,8 +13,19 @@ public sealed class PedidosDbContext(DbContextOptions<PedidosDbContext> options)
     public DbSet<Pedido> Pedidos => Set<Pedido>();
     public DbSet<ItemPedido> ItensPedido => Set<ItemPedido>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(PedidosDbContext).Assembly);
+
+        // As configurações usam tipos do SQL Server; aqui ficam os equivalentes do PostgreSQL.
+        if (Database.IsNpgsql())
+        {
+            modelBuilder.Entity<Cliente>().Property(c => c.DataCadastro)
+                .HasColumnType("timestamp(3) with time zone").HasDefaultValueSql("now()");
+            modelBuilder.Entity<Pedido>().Property(p => p.DataPedido)
+                .HasColumnType("timestamp(3) with time zone");
+        }
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

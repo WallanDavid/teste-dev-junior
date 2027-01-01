@@ -64,7 +64,25 @@ internal sealed class RelatorioQueries(PedidosDbContext db) : IRelatorioQueries
     public async Task<IReadOnlyList<TopClienteDto>> TopClientesAsync(
         DateTime inicioUtc, DateTime fimExclusivoUtc, int limite, CancellationToken ct)
     {
-        var linhas = await db.Database.SqlQuery<TopClienteLinha>($"""
+        FormattableString sql = db.Database.IsNpgsql() ? $"""
+            WITH TotaisPorCliente AS (
+                SELECT p."ClienteId",
+                       COUNT(DISTINCT p."Id")::int             AS "QuantidadePedidos",
+                       SUM(i."Quantidade" * i."PrecoUnitario") AS "ValorTotal"
+                FROM "Pedidos" p
+                JOIN "ItensPedido" i ON i."PedidoId" = p."Id"
+                WHERE p."DataPedido" >= {inicioUtc} AND p."DataPedido" < {fimExclusivoUtc}
+                GROUP BY p."ClienteId"
+            )
+            SELECT c."Id"   AS "ClienteId",
+                   c."Nome" AS "ClienteNome",
+                   t."QuantidadePedidos",
+                   t."ValorTotal"
+            FROM TotaisPorCliente t
+            JOIN "Clientes" c ON c."Id" = t."ClienteId"
+            ORDER BY t."ValorTotal" DESC, c."Id"
+            LIMIT {limite}
+            """ : $"""
             WITH TotaisPorCliente AS (
                 SELECT p.ClienteId,
                        COUNT(DISTINCT p.Id)                AS QuantidadePedidos,
@@ -82,7 +100,8 @@ internal sealed class RelatorioQueries(PedidosDbContext db) : IRelatorioQueries
             FROM TotaisPorCliente t
             JOIN dbo.Clientes c ON c.Id = t.ClienteId
             ORDER BY t.ValorTotal DESC, c.Id
-            """).ToListAsync(ct);
+            """;
+        var linhas = await db.Database.SqlQuery<TopClienteLinha>(sql).ToListAsync(ct);
 
         return linhas.Select(l => new TopClienteDto(l.ClienteId, l.ClienteNome, l.QuantidadePedidos, l.ValorTotal)).ToList();
     }

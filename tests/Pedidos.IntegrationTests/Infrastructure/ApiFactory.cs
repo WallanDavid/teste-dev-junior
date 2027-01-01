@@ -5,25 +5,45 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Pedidos.Domain.Entities;
+using Npgsql;
 using Pedidos.Infrastructure.Persistence;
 using Testcontainers.MsSql;
+using Testcontainers.PostgreSql;
 
 namespace Pedidos.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Sobe um SQL Server real (Testcontainers), cria o schema com os scripts de <c>database/</c>
+/// Sobe um SQL Server real ou, com TEST_DB=Postgres, um PostgreSQL (Testcontainers), cria o schema com os scripts de <c>database/</c>
 /// e hospeda a API em memória apontando para ele. Compartilhado por todos os testes da coleção.
 /// </summary>
 public sealed partial class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    private static readonly bool Postgres = Environment.GetEnvironmentVariable("TEST_DB") == "Postgres";
+
     private readonly MsSqlContainer _sql = new MsSqlBuilder()
         .WithImage("mcr.microsoft.com/mssql/server:2022-latest")
+        .Build();
+
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder()
+        .WithImage("postgres:16-alpine")
         .Build();
 
     private string _connectionString = string.Empty;
 
     public async Task InitializeAsync()
     {
+        if (Postgres)
+        {
+            await _postgres.StartAsync();
+            _connectionString = _postgres.GetConnectionString();
+            await using var conn = new NpgsqlConnection(_connectionString);
+            await conn.OpenAsync();
+            var schema = Path.Combine(AppContext.BaseDirectory, "database", "postgres", "schema.sql");
+            await using var cmd = new NpgsqlCommand(await File.ReadAllTextAsync(schema), conn);
+            await cmd.ExecuteNonQueryAsync();
+            return;
+        }
+
         await _sql.StartAsync();
 
         // 01 cria o banco (roda no master); 02 cria tabelas/índices. A carga (03) não é usada:
@@ -37,12 +57,14 @@ public sealed partial class ApiFactory : WebApplicationFactory<Program>, IAsyncL
     {
         await base.DisposeAsync();
         await _sql.DisposeAsync();
+        await _postgres.DisposeAsync();
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Pedidos", _connectionString);
+        builder.UseSetting("Database:Provider", Postgres ? "Postgres" : "SqlServer");
     }
 
     // ---------------------------------------------------------------- dados de teste
@@ -97,7 +119,9 @@ public sealed partial class ApiFactory : WebApplicationFactory<Program>, IAsyncL
     }
 
     private PedidosDbContext NovoDbContext() =>
-        new(new DbContextOptionsBuilder<PedidosDbContext>().UseSqlServer(_connectionString).Options);
+        new(Postgres
+            ? new DbContextOptionsBuilder<PedidosDbContext>().UseNpgsql(_connectionString).Options
+            : new DbContextOptionsBuilder<PedidosDbContext>().UseSqlServer(_connectionString).Options);
 
     // ---------------------------------------------------------------- scripts
 

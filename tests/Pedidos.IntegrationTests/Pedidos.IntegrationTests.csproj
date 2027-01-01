@@ -14,6 +14,7 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="8.0.11" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
     <PackageReference Include="Testcontainers.MsSql" Version="4.1.0" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="4.1.0" />
     <PackageReference Include="xunit" Version="2.5.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
   </ItemGroup>
@@ -29,6 +30,7 @@
   <!-- Os testes criam o schema com os MESMOS scripts usados no Docker Compose. -->
   <ItemGroup>
     <None Include="..\..\database\0*.sql" LinkBase="database" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\database\postgres\schema.sql" LinkBase="database/postgres" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
