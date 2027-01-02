@@ -3,6 +3,7 @@
 Cadastro e consulta de pedidos em .NET 8, SQL Server e React, feito em um processo seletivo.
 
 [![CI](https://github.com/WallanDavid/teste-dev-junior/actions/workflows/ci.yml/badge.svg)](https://github.com/WallanDavid/teste-dev-junior/actions/workflows/ci.yml)
+[![Espelho](https://github.com/WallanDavid/teste-dev-junior/actions/workflows/mirror.yml/badge.svg)](https://gitlab.com/WallanDavid/teste-dev-junior)
 
 | Documento | Conteúdo |
 |---|---|
